@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compilador Mini Lenguaje</title>
+    <style>
+        :root {
+            --bg-outer: #d7c7e8;
+            --bg-panel: #f4eef8;
+            --bg-editor: #b3a4b6;
+            --purple-dark: #5c3a82;
+            --purple-btn: #7d4eb2;
+            --purple-light: #e5d8f2;
+            --text-dark: #3b2d4a;
+            --card-bg: #ebe4f2;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-outer);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            color: var(--text-dark);
+        }
+
+        .app-container {
+            background-color: var(--bg-panel);
+            border-radius: 16px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(59, 45, 74, 0.15);
+        }
+
+        /* BARRA SUPERIOR */
+        .topbar {
+            height: 54px;
+            background-color: #fbf8fd;
+            border-bottom: 2px solid var(--bg-outer);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 24px;
+        }
+
+        .menu-icon {
+            font-size: 22px;
+            cursor: pointer;
+            color: var(--text-dark);
+        }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-dark);
+            cursor: pointer;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: background 0.2s;
+            background: none;
+            border: none;
+        }
+
+        .nav-item:hover {
+            background-color: var(--purple-light);
+        }
+
+        /* CUERPO PRINCIPAL */
+        .main-workspace {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* BARRA DE ICONOS IZQUIERDA */
+        .icon-rail {
+            width: 52px;
+            background-color: #f9f5fc;
+            border-right: 1px solid var(--bg-outer);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 16px;
+            gap: 22px;
+        }
+
+        .rail-btn {
+            font-size: 20px;
+            color: #9b89ad;
+            cursor: pointer;
+            background: none;
+            border: none;
+            transition: color 0.2s, transform 0.2s;
+        }
+
+        .rail-btn:hover, .rail-btn.active {
+            color: var(--purple-dark);
+            transform: scale(1.1);
+        }
+
+        /* LISTA DE EJERCICIOS */
+        .exercises-sidebar {
+            width: 150px;
+            background-color: #f4eef8;
+            border-right: 1px solid var(--bg-outer);
+            padding: 16px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .exercise-btn {
+            text-align: left;
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: none;
+            background: transparent;
+            font-size: 13px;
+            font-weight: 700;
+            color: #6b5b7b;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .exercise-btn:hover {
+            background-color: var(--purple-light);
+            color: var(--purple-dark);
+        }
+
+        .exercise-btn.active {
+            background-color: var(--purple-light);
+            color: var(--purple-dark);
+            border-left: 4px solid var(--purple-btn);
+        }
+
+        /* EDITOR CENTRAL */
+        .editor-panel {
+            flex: 1.05;
+            background-color: var(--bg-editor);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+        }
+
+        .editor-header {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+        }
+
+        .compile-btn {
+            background-color: var(--purple-btn);
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(92, 58, 130, 0.3);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .compile-btn:hover {
+            background-color: var(--purple-dark);
+        }
+
+        .compile-btn:active {
+            transform: scale(0.97);
+        }
+
+        .code-area {
+            flex: 1;
+            width: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 18px;
+            line-height: 1.6;
+            color: #ffffff;
+            font-weight: 600;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+        }
+
+        .code-area::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        /* PANEL DERECHO DE RESULTADOS Y INSPECCIÓN */
+        .output-panel {
+            flex: 1.15;
+            background-color: #fbf8fd;
+            border-left: 1px solid var(--bg-outer);
+            display: flex;
+            flex-direction: column;
+            padding: 14px 18px 18px;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        /* PESTAÑAS DEL COMPILADOR */
+        .inspector-tabs {
+            display: flex;
+            gap: 6px;
+            border-bottom: 2px solid var(--purple-light);
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            background-color: transparent;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #6b5b7b;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            transition: all 0.2s;
+        }
+
+        .tab-btn:hover {
+            background-color: var(--purple-light);
+            color: var(--purple-dark);
+        }
+
+        .tab-btn.active {
+            background-color: var(--purple-btn);
+            color: white;
+        }
+
+        .tab-badge {
+            background: rgba(255, 255, 255, 0.25);
+            padding: 1px 6px;
+            border-radius: 10px;
+            font-size: 11px;
+        }
+
+        .tab-btn:not(.active) .tab-badge {
+            background: var(--purple-light);
+            color: var(--purple-dark);
+        }
+
+        .tab-content {
+            display: none;
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .tab-content.active {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .feedback-card {
+            background-color: var(--card-bg);
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            font-size: 13px;
+            line-height: 1.45;
+            color: #4a3b59;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+            white-space: pre-wrap;
+        }
+
+        .feedback-card.error {
+            background-color: #fde8ec;
+            color: #8a1f36;
+            border-left: 4px solid #d9385a;
+        }
+
+        .card-emoji {
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        /* TABLAS (TOKENS Y VARIABLES) */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            font-size: 13px;
+            box-shadow: 0 2px 8px rgba(59, 45, 74, 0.06);
+        }
+
+        .data-table th {
+            background-color: var(--purple-dark);
+            color: white;
+            text-align: left;
+            padding: 10px 12px;
+            font-size: 12px;
+            letter-spacing: 0.3px;
+        }
+
+        .data-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f0e8f7;
+            font-family: 'Consolas', monospace;
+        }
+
+        .data-table tr:nth-child(even) {
+            background-color: #faf7fd;
+        }
+
+        .token-pill {
+            background-color: var(--purple-light);
+            color: var(--purple-dark);
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 11px;
+        }
+
+        /* BLOQUE DE CÓDIGO COMPILADO */
+        .code-output-wrapper {
+            background-color: #261d30;
+            color: #f4eef8;
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .code-output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #cbb8de;
+            border-bottom: 1px solid #3c2e4d;
+            padding-bottom: 8px;
+        }
+
+        .copy-btn {
+            background: var(--purple-btn);
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .copy-btn:hover {
+            background: #9263c7;
+        }
+
+        .code-output-pre {
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            color: #a6e3a1;
+            overflow-y: auto;
+        }
+
+        /* ÁRBOL AST */
+        .ast-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #6b5b7b;
+        }
+
+        .ast-box {
+            background: white;
+            border: 1px solid var(--purple-light);
+            border-radius: 10px;
+            padding: 12px;
+            font-family: 'Consolas', monospace;
+            font-size: 12.5px;
+            overflow: auto;
+            flex: 1;
+        }
+
+        .ast-node {
+            margin-left: 16px;
+            border-left: 2px solid var(--purple-light);
+            padding-left: 10px;
+            margin-top: 4px;
+        }
+
+        .ast-title {
+            font-weight: 700;
+            color: var(--purple-dark);
+        }
+
+        .ast-prop {
+            color: #554763;
+        }
+
+        .ast-val {
+            color: #b5476d;
+            font-weight: 600;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #8a799c;
+            padding: 28px 16px;
+            font-size: 13px;
+            background: var(--card-bg);
+            border-radius: 12px;
+        }
+
+        /* BARRA INFERIOR DE PREGUNTAS */
+        .ask-box {
+            display: flex;
+            align-items: center;
+            background-color: var(--card-bg);
+            border-radius: 24px;
+            padding: 8px 16px;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .ask-box input {
+            flex: 1;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-size: 13px;
+            color: var(--text-dark);
+        }
+
+        /* MODAL MINI MANUAL */
+        .modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(45, 30, 62, 0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 16px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .modal-content h2 {
+            color: var(--purple-dark);
+            margin-bottom: 12px;
+        }
+
+        .modal-content pre {
+            background: #f4eef8;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 8px 0;
+            font-family: Consolas, monospace;
+            font-size: 13px;
+        }
+
+        .close-modal {
+            margin-top: 14px;
+            background: var(--purple-btn);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- BARRA SUPERIOR -->
+    <div class="topbar">
+        <span class="menu-icon">☰</span>
+        <button class="nav-item" onclick="cargarEjercicio(1)">🏠 Inicio</button>
+        <button class="nav-item" onclick="nuevoArchivo()">📄 Crear</button>
+        <button class="nav-item" onclick="document.getElementById('fileInput').click()">📁 Abrir</button>
+        <button class="nav-item" onclick="guardarArchivo()">💾 Guardar</button>
+        <button class="nav-item" onclick="abrirManual()">❓ Mini Manual</button>
+        <input type="file" id="fileInput" accept=".x,.txt" style="display:none" onchange="leerArchivo(event)">
+    </div>
+
+    <!-- ÁREA DE TRABAJO -->
+    <div class="main-workspace">
+        <!-- BARRA LATERAL DE ICONOS -->
+        <div class="icon-rail">
+            <button class="rail-btn active" title="Salida" onclick="cambiarTab('salida')">📄</button>
+            <button class="rail-btn" title="Buscar ayuda" onclick="document.getElementById('askInput').focus()">🔍</button>
+            <button class="rail-btn" title="Estructura AST" onclick="cambiarTab('ast')">🔀</button>
+            <button class="rail-btn" title="Tabla de Tokens" onclick="cambiarTab('tokens')">🔤</button>
+            <button class="rail-btn" title="Manual" onclick="abrirManual()">📑</button>
+        </div>
+
+        <!-- LISTA DE EJERCICIOS -->
+        <div class="exercises-sidebar">
+            <button class="exercise-btn active" id="btn-ej-1" onclick="cargarEjercicio(1)">EJERCICIO 1</button>
+            <button class="exercise-btn" id="btn-ej-2" onclick="cargarEjercicio(2)">EJERCICIO 2</button>
+            <button class="exercise-btn" id="btn-ej-3" onclick="cargarEjercicio(3)">EJERCICIO 3</button>
+            <button class="exercise-btn" id="btn-ej-4" onclick="cargarEjercicio(4)">EJERCICIO 4</button>
+            <button class="exercise-btn" id="btn-ej-5" onclick="cargarEjercicio(5)">EJERCICIO 5</button>
+            <button class="exercise-btn" id="btn-ej-6" onclick="cargarEjercicio(6)">EJERCICIO 6</button>
+        </div>
+
+        <!-- EDITOR DE CÓDIGO -->
+        <div class="editor-panel">
+            <div class="editor-header">
+                <button class="compile-btn" onclick="compilarCodigo()">▶ Compilar</button>
+            </div>
+            <textarea id="codeEditor" class="code-area" spellcheck="false" placeholder="Escribe tu código aquí...">x : 5 + 3
+~esc (x)</textarea>
+        </div>
+
+        <!-- PANEL DE SALIDA Y FASES DEL COMPILADOR -->
+        <div class="output-panel">
+            <div class="inspector-tabs">
+                <button class="tab-btn active" id="tab-btn-salida" onclick="cambiarTab('salida')">💬 Salida</button>
+                <button class="tab-btn" id="tab-btn-codigo" onclick="cambiarTab('codigo')">⚙️ Código JS</button>
+                <button class="tab-btn" id="tab-btn-tokens" onclick="cambiarTab('tokens')">🔤 Tokens <span class="tab-badge" id="badge-tokens">0</span></button>
+                <button class="tab-btn" id="tab-btn-ast" onclick="cambiarTab('ast')">🌳 AST</button>
+                <button class="tab-btn" id="tab-btn-variables" onclick="cambiarTab('variables')">📦 Variables <span class="tab-badge" id="badge-vars">0</span></button>
+            </div>
+
+            <!-- 1. PESTAÑA SALIDA -->
+            <div class="tab-content active" id="tab-salida">
+                <div class="feedback-card">
+                    <div>Listo para analizar tu código. Presiona <b>▶ Compilar</b> para ejecutar el análisis léxico, sintáctico, semántico y generar el código destino.</div>
+                    <div class="card-emoji">🚀</div>
+                </div>
+            </div>
+
+            <!-- 2. PESTAÑA CÓDIGO COMPILADO -->
+            <div class="tab-content" id="tab-codigo">
+                <div class="empty-state">Compila un programa para ver el código destino generado en JavaScript.</div>
+            </div>
+
+            <!-- 3. PESTAÑA TABLA DE TOKENS -->
+            <div class="tab-content" id="tab-tokens">
+                <div class="empty-state">Compila un programa para inspeccionar los tokens detectados por el analizador léxico.</div>
+            </div>
+
+            <!-- 4. PESTAÑA ÁRBOL AST -->
+            <div class="tab-content" id="tab-ast">
+                <div class="empty-state">Compila un programa para visualizar el Árbol de Sintaxis Abstracta (AST).</div>
+            </div>
+
+            <!-- 5. PESTAÑA VARIABLES -->
+            <div class="tab-content" id="tab-variables">
+                <div class="empty-state">Compila un programa para ver la tabla de símbolos y valores en memoria.</div>
+            </div>
+
+            <div class="ask-box">
+                <span>🔍</span>
+                <input type="text" id="askInput" placeholder="Pregunta algo (ej. ¿cómo uso si o mientras?)" onkeypress="manejarPregunta(event)">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL MINI MANUAL -->
+<div class="modal" id="manualModal">
+    <div class="modal-content">
+        <h2>📘 Mini Manual del Lenguaje</h2>
+        <p>Reglas soportadas por <b>ANALIZADOR.py</b>:</p>
+        <pre>Asignación:
+x : 10
+nombre : "Hola"
+
+Imprimir en pantalla:
+~esc x + 5
+
+Condicional (si):
+si x > 5 ->
+    ~esc "Mayor que 5"
+<-
+
+Ciclo (mientras):
+mientras x < 15 ->
+    x : x + 1
+<-</pre>
+        <button class="close-modal" onclick="cerrarManual()">Entendido</button>
+    </div>
+</div>
+
+<script>
+    const ejercicios = {
+        1: `x : 5 + 3\n~esc (x)`,
+        2: `a : 10\nb : 20\nresultado : a * b + 5\n~esc resultado`,
+        3: `edad : 18\nsi edad > 17 ->\n    ~esc "Eres mayor de edad"\n<-`,
+        4: `contador : 1\nmientras contador < 4 ->\n    ~esc contador\n    contador : contador + 1\n<-`,
+        5: `precio : 150.5\ndescuento : 20.5\ntotal : precio - descuento\n~esc total`,
+        6: `x : 10\ny : x * 2\nsi y = 20 ->\n    ~esc "Calculo exacto"\n<-`
+    };
+
+    let ultimoAST = null;
+    let vistaASTJson = false;
+
+    function escapeHtml(texto) {
+        return String(texto)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function cambiarTab(nombre) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+        const btn = document.getElementById(`tab-btn-${nombre}`);
+        const content = document.getElementById(`tab-${nombre}`);
+        if (btn) btn.classList.add('active');
+        if (content) content.classList.add('active');
+    }
+
+    function cargarEjercicio(num) {
+        document.getElementById('codeEditor').value = ejercicios[num];
+        document.querySelectorAll('.exercise-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`btn-ej-${num}`).classList.add('active');
+    }
+
+    function nuevoArchivo() {
+        document.getElementById('codeEditor').value = '';
+        document.getElementById('codeEditor').focus();
+    }
+
+    function guardarArchivo() {
+        const contenido = document.getElementById('codeEditor').value;
+        const blob = new Blob([contenido], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'programa.x';
+        a.click();
+    }
+
+    function leerArchivo(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            document.getElementById('codeEditor').value = e.target.result;
+        };
+        reader.readAsText(file);
+    }
+
+    function abrirManual() {
+        document.getElementById('manualModal').style.display = 'flex';
+    }
+
+    function cerrarManual() {
+        document.getElementById('manualModal').style.display = 'none';
+    }
+
+    function renderizarTokens(tokens) {
+        const cont = document.getElementById('tab-tokens');
+        document.getElementById('badge-tokens').textContent = tokens.length;
+
+        if (!tokens || tokens.length === 0) {
+            cont.innerHTML = `<div class="empty-state">No hay tokens generados para mostrar.</div>`;
+            return;
+        }
+
+        const filas = tokens.map((t, idx) => `
+            <tr>
+                <td>${idx + 1}</td>
+                <td><span class="token-pill">${escapeHtml(t.tipo)}</span></td>
+                <td>${escapeHtml(t.valor)}</td>
+                <td>${t.linea}</td>
+            </tr>
+        `).join('');
+
+        cont.innerHTML = `
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Token</th>
+                        <th>Lexema</th>
+                        <th>Línea</th>
+                    </tr>
+                </thead>
+                <tbody>${filas}</tbody>
+            </table>
+        `;
+    }
+
+    function construirHtmlAST(nodo) {
+        if (!nodo || typeof nodo !== 'object') {
+            return `<span class="ast-val">${escapeHtml(JSON.stringify(nodo))}</span>`;
+        }
+
+        let html = `<div class="ast-title">🔹 ${escapeHtml(nodo.nodo || 'Nodo')}</div>`;
+        for (const [clave, valor] of Object.entries(nodo)) {
+            if (clave === 'nodo' || valor === null) continue;
+            if (Array.isArray(valor)) {
+                html += `<div class="ast-node"><span class="ast-prop">${escapeHtml(clave)}:</span>`;
+                valor.forEach(item => {
+                    html += `<div class="ast-node">${construirHtmlAST(item)}</div>`;
+                });
+                html += `</div>`;
+            } else if (typeof valor === 'object') {
+                html += `<div class="ast-node"><span class="ast-prop">${escapeHtml(clave)}:</span>${construirHtmlAST(valor)}</div>`;
+            } else {
+                html += `<div class="ast-node"><span class="ast-prop">${escapeHtml(clave)}:</span> <span class="ast-val">${escapeHtml(JSON.stringify(valor))}</span></div>`;
+            }
+        }
+        return html;
+    }
+
+    function alternarVistaAST() {
+        vistaASTJson = !vistaASTJson;
+        renderizarAST(ultimoAST);
+    }
+
+    function renderizarAST(ast) {
+        ultimoAST = ast;
+        const cont = document.getElementById('tab-ast');
+
+        if (!ast) {
+            cont.innerHTML = `<div class="empty-state">No se pudo construir el AST (revisa errores léxicos o sintácticos).</div>`;
+            return;
+        }
+
+        const cuerpo = vistaASTJson
+            ? `<pre style="white-space: pre-wrap;">${escapeHtml(JSON.stringify(ast, null, 2))}</pre>`
+            : construirHtmlAST(ast);
+
+        cont.innerHTML = `
+            <div class="ast-toolbar">
+                <span>Estructura sintáctica generada</span>
+                <button class="copy-btn" onclick="alternarVistaAST()">${vistaASTJson ? 'Ver Árbol Visual' : 'Ver JSON'}</button>
+            </div>
+            <div class="ast-box">${cuerpo}</div>
+        `;
+    }
+
+    function renderizarVariables(variables) {
+        const cont = document.getElementById('tab-variables');
+        const entradas = Object.entries(variables || {});
+        document.getElementById('badge-vars').textContent = entradas.length;
+
+        if (entradas.length === 0) {
+            cont.innerHTML = `<div class="empty-state">No hay variables almacenadas en memoria.</div>`;
+            return;
+        }
+
+        const filas = entradas.map(([nombre, valor]) => {
+            const tipoDato = typeof valor === 'number'
+                ? (Number.isInteger(valor) ? 'Entero <E>' : 'Decimal <D>')
+                : 'Cadena <S>';
+            return `
+                <tr>
+                    <td><b>${escapeHtml(nombre)}</b></td>
+                    <td>${escapeHtml(JSON.stringify(valor))}</td>
+                    <td><span class="token-pill">${tipoDato}</span></td>
+                </tr>
+            `;
+        }).join('');
+
+        cont.innerHTML = `
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Identificador</th>
+                        <th>Valor Final</th>
+                        <th>Tipo Inferido</th>
+                    </tr>
+                </thead>
+                <tbody>${filas}</tbody>
+            </table>
+        `;
+    }
+
+    function copiarCodigoGenerado() {
+        const pre = document.getElementById('generatedCodePre');
+        if (!pre) return;
+        navigator.clipboard.writeText(pre.textContent);
+        const btn = document.getElementById('copyCodeBtn');
+        btn.textContent = '✓ Copiado';
+        setTimeout(() => btn.textContent = 'Copiar', 1500);
+    }
+
+    function renderizarCodigoCompilado(codigoJS) {
+        const cont = document.getElementById('tab-codigo');
+        if (!codigoJS) {
+            cont.innerHTML = `<div class="empty-state">No se generó código destino debido a errores en la compilación.</div>`;
+            return;
+        }
+
+        cont.innerHTML = `
+            <div class="code-output-wrapper">
+                <div class="code-output-header">
+                    <span>Salida del Compilador (JavaScript ES6)</span>
+                    <button class="copy-btn" id="copyCodeBtn" onclick="copiarCodigoGenerado()">Copiar</button>
+                </div>
+                <pre class="code-output-pre" id="generatedCodePre">${escapeHtml(codigoJS)}</pre>
+            </div>
+        `;
+    }
+
+    async function compilarCodigo() {
+        const codigo = document.getElementById('codeEditor').value;
+        const container = document.getElementById('tab-salida');
+
+        try {
+            const response = await fetch('/compilar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ codigo })
+            });
+
+            const data = await response.json();
+            container.innerHTML = '';
+
+            data.mensajes.forEach((msg, index) => {
+                const card = document.createElement('div');
+                card.className = data.exito ? 'feedback-card' : 'feedback-card error';
+                const emoji = data.exito ? (index === 0 ? '🎉' : '🎊') : '⚠️';
+                card.innerHTML = `<div>${escapeHtml(msg)}</div><div class="card-emoji">${emoji}</div>`;
+                container.appendChild(card);
+            });
+
+            renderizarTokens(data.tokens || []);
+            renderizarAST(data.ast || null);
+            renderizarVariables(data.variables || {});
+            renderizarCodigoCompilado(data.codigo_compilado || '');
+
+        } catch (err) {
+            container.innerHTML = `<div class="feedback-card error"><div>Error de conexión con el servidor Python.</div><div class="card-emoji">🔌</div></div>`;
+        }
+    }
+
+    function manejarPregunta(event) {
+        if (event.key === 'Enter') {
+            const input = document.getElementById('askInput');
+            const pregunta = input.value.toLowerCase().trim();
+            if (!pregunta) return;
+
+            let respuesta = "💡 Usa 'variable : valor' para asignar, '~esc expr' para imprimir y '-> ... <-' para abrir/cerrar bloques.";
+            if (pregunta.includes('imprimir') || pregunta.includes('esc')) {
+                respuesta = "🖨️ Para imprimir usa: ~esc \"Hola\" o ~esc x + 3";
+            } else if (pregunta.includes('si') || pregunta.includes('condicion')) {
+                respuesta = "🔀 Estructura condicional:\nsi x > 5 ->\n    ~esc x\n<-";
+            } else if (pregunta.includes('mientras') || pregunta.includes('ciclo')) {
+                respuesta = "🔁 Estructura de ciclo:\nmientras x < 5 ->\n    x : x + 1\n<-";
+            } else if (pregunta.includes('variable')) {
+                respuesta = "📦 Las variables deben empezar en minúscula y asignarse con dos puntos: total : 10";
+            }
+
+            cambiarTab('salida');
+            const container = document.getElementById('tab-salida');
+            const card = document.createElement('div');
+            card.className = 'feedback-card';
+            card.innerHTML = `<div><b>Pregunta:</b> ${escapeHtml(input.value)}\n\n${escapeHtml(respuesta)}</div><div class="card-emoji">🤖</div>`;
+            container.prepend(card);
+            input.value = '';
+        }
+    }
+</script>
+
+</body>
+</html>
